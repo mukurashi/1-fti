@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地理 選択クイズ</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --card: #1c2128;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --correct: #3fb950;
+    --wrong: #f85149;
+    --accent2: #f0883e;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 60px;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; top: -30%; left: -20%;
+    width: 60%; height: 60%;
+    background: radial-gradient(ellipse, rgba(88,166,255,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; bottom: -30%; right: -10%;
+    width: 50%; height: 50%;
+    background: radial-gradient(ellipse, rgba(63,185,80,0.05) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  header {
+    width: 100%; max-width: 500px;
+    padding: 28px 20px 8px;
+    text-align: center; position: relative; z-index: 1;
+  }
+  .title-label {
+    font-size: 10px; letter-spacing: 3px; color: var(--accent);
+    text-transform: uppercase; margin-bottom: 5px; font-weight: 700;
+  }
+  header h1 {
+    font-family: 'Noto Serif JP', serif;
+    font-size: clamp(20px, 6vw, 26px); font-weight: 900;
+  }
+  header h1 span { color: var(--accent); }
+
+  .category-bar {
+    width: 100%; max-width: 500px;
+    padding: 10px 14px;
+    display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+    position: relative; z-index: 1;
+  }
+  .category-bar::-webkit-scrollbar { display: none; }
+  .cat-btn {
+    flex-shrink: 0; padding: 6px 12px; border-radius: 50px;
+    border: 1.5px solid var(--border); background: transparent;
+    color: var(--text-muted); font-size: 12px; font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer; transition: all .2s; white-space: nowrap;
+  }
+  .cat-btn.active, .cat-btn:hover {
+    border-color: var(--accent); color: var(--accent);
+    background: rgba(88,166,255,0.08);
+  }
+
+  .meta-row {
+    width: 100%; max-width: 500px;
+    padding: 4px 20px 0;
+    display: flex; justify-content: space-between; align-items: center;
+    position: relative; z-index: 1;
+  }
+  .score-pill { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--text-muted); }
+  .score-pill strong { color: var(--accent); font-size: 15px; }
+  .shuffle-toggle {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--text-muted);
+    cursor: pointer; padding: 4px 10px; border-radius: 50px;
+    border: 1px solid var(--border); background: transparent;
+    font-family: 'Noto Sans JP', sans-serif; transition: all .2s;
+  }
+  .shuffle-toggle.on { color: var(--accent2); border-color: rgba(240,136,62,0.5); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
+  .shuffle-toggle.on .dot { background: var(--accent2); }
+
+  .progress-wrap {
+    width: 100%; max-width: 500px;
+    padding: 6px 20px 0; position: relative; z-index: 1;
+  }
+  .progress-track { height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #79c0ff);
+    border-radius: 3px; transition: width .45s ease;
+  }
+
+  .quiz-container {
+    width: 100%; max-width: 500px;
+    padding: 12px 14px 0; position: relative; z-index: 1;
+  }
+
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 18px 18px;
+    position: relative; overflow: hidden;
+    animation: fadeSlide .35s ease;
+  }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .question-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--correct));
+  }
+
+  .q-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .q-tag {
+    font-size: 10px; padding: 3px 10px; border-radius: 50px;
+    font-weight: 700; letter-spacing: .5px;
+  }
+  .t1 { background: rgba(88,166,255,.15); color: #79c0ff; border: 1px solid rgba(88,166,255,.3); }
+  .t2 { background: rgba(63,185,80,.15); color: #56d364; border: 1px solid rgba(63,185,80,.3); }
+  .t3 { background: rgba(240,136,62,.15); color: #f0a854; border: 1px solid rgba(240,136,62,.3); }
+  .t4 { background: rgba(188,140,255,.15); color: #c0a0ff; border: 1px solid rgba(188,140,255,.3); }
+  .t5 { background: rgba(248,113,73,.15); color: #f87464; border: 1px solid rgba(248,113,73,.3); }
+  .t6 { background: rgba(240,220,60,.15); color: #f0dc50; border: 1px solid rgba(240,220,60,.3); }
+
+  .q-num { font-size: 12px; color: var(--text-muted); }
+
+  .question-text {
+    font-family: 'Noto Serif JP', serif;
+    font-size: clamp(14px, 4.2vw, 17px);
+    font-weight: 700; line-height: 1.75;
+    color: var(--text); margin-bottom: 18px;
+  }
+
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .option-btn {
+    display: flex; align-items: center; gap: 11px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    cursor: pointer; transition: all .16s;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: clamp(13px, 3.7vw, 14px);
+    color: var(--text); text-align: left;
+  }
+  .option-btn:not(.disabled):hover {
+    border-color: var(--accent);
+    background: rgba(88,166,255,0.07);
+    transform: translateX(3px);
+  }
+  .option-btn.disabled { cursor: default; }
+
+  .option-label {
+    flex-shrink: 0;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--text-muted);
+    transition: all .16s;
+  }
+  .option-text { flex: 1; line-height: 1.45; }
+
+  .option-btn.correct {
+    border-color: var(--correct);
+    background: rgba(63,185,80,0.1);
+    animation: correctPop .3s ease;
+  }
+  .option-btn.correct .option-label { background: var(--correct); color: #040d06; }
+  @keyframes correctPop {
+    0%  { transform: scale(1); }
+    40% { transform: scale(1.025); }
+    100%{ transform: scale(1); }
+  }
+  .option-btn.wrong {
+    border-color: var(--wrong);
+    background: rgba(248,81,73,0.1);
+    animation: shake .3s ease;
+  }
+  .option-btn.wrong .option-label { background: var(--wrong); color: #2a0505; }
+  @keyframes shake {
+    0%,100%{ transform: translateX(0); }
+    25%    { transform: translateX(-5px); }
+    75%    { transform: translateX(5px); }
+  }
+  .option-btn.dimmed { opacity: .35; }
+
+  .explanation {
+    margin-top: 12px;
+    background: rgba(88,166,255,0.06);
+    border: 1px solid rgba(88,166,255,0.2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: none;
+    animation: popIn .28s ease;
+  }
+  .explanation.visible { display: block; }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.97); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  .exp-label { font-size: 10px; letter-spacing: 2px; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+  .exp-text { font-size: 12px; color: var(--text-muted); line-height: 1.65; }
+
+  .btn-next {
+    width: 100%; margin-top: 11px;
+    padding: 13px; border-radius: 10px; border: none;
+    background: rgba(63,185,80,.12);
+    border: 1.5px solid rgba(63,185,80,.3);
+    color: #56d364;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer; display: none; transition: all .2s;
+  }
+  .btn-next:hover { background: rgba(63,185,80,.22); transform: translateY(-1px); }
+
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 34px 22px 28px;
+    text-align: center;
+    display: none; animation: fadeSlide .4s ease;
+  }
+  .result-card.visible { display: block; }
+  .result-emoji { font-size: 56px; margin-bottom: 10px; }
+  .result-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 20px; font-weight: 900; color: var(--accent); margin-bottom: 6px;
+  }
+  .result-score { font-size: 46px; font-weight: 900; margin: 8px 0; }
+  .result-score span { font-size: 18px; color: var(--text-muted); }
+  .result-msg { font-size: 13px; color: var(--text-muted); line-height: 1.7; margin-bottom: 18px; }
+  .stats-row { display: flex; gap: 10px; margin-bottom: 20px; }
+  .stat-box {
+    flex: 1; background: var(--surface);
+    border-radius: 10px; padding: 12px 6px;
+    text-align: center; border: 1px solid var(--border);
+  }
+  .stat-num { font-size: 24px; font-weight: 900; }
+  .stat-num.c { color: var(--correct); }
+  .stat-num.w { color: var(--wrong); }
+  .stat-pct { font-size: 20px; font-weight: 900; color: var(--accent); }
+  .stat-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .btn-restart {
+    background: var(--accent); color: #040d1a;
+    padding: 13px 32px; border-radius: 50px;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer; border: none;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: all .2s;
+  }
+  .btn-restart:hover { background: #79c0ff; transform: translateY(-2px); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-label">Geography Quiz</div>
+  <h1>地<span>理</span>選択クイズ</h1>
+</header>
+
+<div class="category-bar" id="catBar">
+  <button class="cat-btn active" data-cat="all">すべて</button>
+  <button class="cat-btn" data-cat="国家と領域">国家と領域</button>
+  <button class="cat-btn" data-cat="地図と図法">地図と図法</button>
+  <button class="cat-btn" data-cat="時差">時差</button>
+  <button class="cat-btn" data-cat="国際組織">国際組織</button>
+  <button class="cat-btn" data-cat="交通・通信">交通・通信</button>
+  <button class="cat-btn" data-cat="貿易・観光">貿易・観光</button>
+</div>
+
+<div class="meta-row">
+  <div class="score-pill">問&nbsp;<strong id="curNum">1</strong>&nbsp;／&nbsp;正解&nbsp;<strong id="scoreNum">0</strong></div>
+  <button class="shuffle-toggle" id="shuffleBtn"><span class="dot"></span>シャッフル</button>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-track">
+    <div class="progress-fill" id="progFill" style="width:0%"></div>
+  </div>
+</div>
+
+<div class="quiz-container">
+  <div class="question-card" id="questionCard">
+    <div class="q-meta">
+      <span class="q-tag" id="qTag"></span>
+      <span class="q-num" id="qNum">1 / 42</span>
+    </div>
+    <div class="question-text" id="qText">読み込み中...</div>
+    <div class="options" id="optionsWrap"></div>
+    <div class="explanation" id="explanation">
+      <div class="exp-label">▶ 解説</div>
+      <div class="exp-text" id="expText"></div>
+    </div>
+    <button class="btn-next" id="nextBtn" onclick="nextQuestion()">次の問題 →</button>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="result-emoji" id="resultEmoji">🎉</div>
+    <div class="result-title">クイズ終了！</div>
+    <div class="result-score" id="resultScore">0<span> / 0</span></div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-num c" id="rCorrect">0</div><div class="stat-label">正解</div></div>
+      <div class="stat-box"><div class="stat-num w" id="rWrong">0</div><div class="stat-label">不正解</div></div>
+      <div class="stat-box"><div class="stat-pct" id="rPct">0%</div><div class="stat-label">正答率</div></div>
+    </div>
+    <div class="result-msg" id="resultMsg"></div>
+    <button class="btn-restart" onclick="restart()">もう一度挑戦</button>
+  </div>
+</div>
+
+<script>
+const LABELS = ['A','B','C','D'];
+const CAT_CLASS = {'国家と領域':'t1','地図と図法':'t2','時差':'t3','国際組織':'t4','交通・通信':'t5','貿易・観光':'t6'};
+
+const ALL_QUESTIONS = [
+  // ── 国家と領域 ──
+  {cat:'国家と領域', q:'国家の三要素に含まれないものはどれか？', a:'軍事力', d:['主権','国民','領域'], e:'国家の三要素は「主権・国民・領域」。軍事力は三要素には含まれない。'},
+  {cat:'国家と領域', q:'国家の主権が及ぶ範囲を何というか？', a:'領域', d:['主権','国土','版図'], e:'領域は領土・領海・領空の3つから構成される。'},
+  {cat:'国家と領域', q:'ピレネー山脈はフランスとどこの国境か？', a:'スペイン', d:['ポルトガル','アンドラ','イタリア'], e:'ピレネー山脈はフランスとスペインを隔てる自然的国境。アルプス山脈はスイスとイタリアの境界。'},
+  {cat:'国家と領域', q:'アンデス山脈はチリとどこの国境か？', a:'アルゼンチン', d:['ボリビア','ペルー','ブラジル'], e:'アンデス山脈はチリ・アルゼンチンなど複数国の自然的国境となっている。'},
+  {cat:'国家と領域', q:'リオグランデ川はアメリカとどこの国境か？', a:'メキシコ', d:['カナダ','キューバ','グアテマラ'], e:'リオグランデ川はアメリカとメキシコの自然的国境。アムール川は中国とロシアの境界。'},
+  {cat:'国家と領域', q:'排他的経済水域（EEZ）は基線から何海里までか？', a:'200海里', d:['12海里','24海里','350海里'], e:'EEZは基線から200海里（約370km）。漁業資源・海底資源の探査・開発・採取が可能。'},
+  {cat:'国家と領域', q:'領海の範囲は基線から何海里か？', a:'12海里', d:['3海里','24海里','200海里'], e:'領海は基線から12海里。接続水域は24海里、EEZは200海里まで。'},
+  {cat:'国家と領域', q:'日本の最北端の島はどこか？', a:'択捉島', d:['国後島','色丹島','南鳥島'], e:'日本の北端は北海道北東部の択捉島のカモイワッカ岬。'},
+  {cat:'国家と領域', q:'日本の最南端の島はどこか？', a:'沖ノ鳥島', d:['与那国島','南鳥島','宮古島'], e:'日本の南端は沖ノ鳥島、西端は与那国島、東端は南鳥島。'},
+  {cat:'国家と領域', q:'竹島は日本のどの都道府県に属するか？', a:'島根県', d:['鳥取県','山口県','長崎県'], e:'竹島は島根県隠岐諸島沖にある日本固有の領土。韓国が不法占拠している。'},
+  {cat:'国家と領域', q:'尖閣諸島は日本のどの都道府県に属するか？', a:'沖縄県', d:['鹿児島県','長崎県','宮崎県'], e:'尖閣諸島は沖縄県石垣島沖。1970年代以降、中国が領有権を主張しているが、日本が有効支配している。'},
+  {cat:'国家と領域', q:'北方領土に含まれない島はどれか？', a:'南鳥島', d:['択捉島','国後島','歯舞群島'], e:'北方領土は択捉島・国後島・歯舞群島・色丹島の4島。南鳥島は東端の島で北方領土ではない。'},
+  {cat:'国家と領域', q:'日ソ共同宣言（1956年）で平和条約締結後に引き渡すとされた島はどれか？', a:'歯舞群島と色丹島', d:['択捉島と国後島','択捉島と色丹島','国後島と歯舞群島'], e:'日ソ共同宣言では平和条約締結後に歯舞群島と色丹島を引き渡すとされたが、現在も平和条約は未締結。'},
+  {cat:'国家と領域', q:'EU加盟国間の自由な移動を認めた協定は何か？', a:'シェンゲン協定', d:['マーストリヒト条約','ローマ条約','アムステルダム条約'], e:'シェンゲン協定によりEU加盟国間では国境での検査なしに移動できる。'},
+
+  // ── 地図と図法 ──
+  {cat:'地図と図法', q:'地球を正確に縮小したものとして唯一正確なのは何か？', a:'地球儀', d:['メルカトル図法','正距方位図法','モルワイデ図法'], e:'地球儀だけが距離・面積・方位・形状をすべて正しく表現できる。'},
+  {cat:'地図と図法', q:'メルカトル図法の特徴として正しいものはどれか？', a:'緯線と経線が直角に交わる（正角）', d:['面積が正しく表される','高緯度ほど小さく描かれる','中心から任意の方位が正しい'], e:'メルカトル図法は正角だが面積は高緯度ほど大きく描かれる。かつて航海で等角航路の表示に使用。'},
+  {cat:'地図と図法', q:'正距方位図法の特徴として正しいものはどれか？', a:'中心からの距離と方位が正しい', d:['面積が正しい','形が正しい','経線と緯線が直交する'], e:'正距方位図法は中心からの距離と方位が正しく、外周は中心の対蹠点を表す。'},
+  {cat:'地図と図法', q:'等角航路とは何か？', a:'経線との交角が常に一定の航路', d:['最短距離を結ぶ航路','緯線に沿った航路','赤道を通る航路'], e:'等角航路はメルカトル図法上で直線として表される。かつての航海に使用された。'},
+  {cat:'地図と図法', q:'大圏航路とは何か？', a:'地球上の2点間の最短経路', d:['等角航路','緯線に沿った航路','赤道を通る航路'], e:'大圏航路は地球上の最短経路で、正距方位図法の中心から引いた直線で表される。'},
+  {cat:'地図と図法', q:'北回帰線の緯度はおよそ何度か？', a:'北緯23°26′', d:['北緯30°','北緯45°','北緯66°34′'], e:'北回帰線は北緯23°26′。地軸が23°26′傾いているため、夏至の日に太陽が天頂に来る最高緯度。'},
+  {cat:'地図と図法', q:'日本の東京（35°41′N, 139°46′E）の対蹠点の経度はどれか？', a:'40°14′W', d:['139°46′W','50°14′E','40°14′E'], e:'対蹠点の経度は180°から引いた値で東西を逆にする。139°46′E→180-140=40°14′W。'},
+  {cat:'地図と図法', q:'最深点チャレンジャー海淵があるのはどこか？', a:'マリアナ海溝', d:['フィリピン海溝','トンガ海溝','ペルー・チリ海溝'], e:'マリアナ海溝のチャレンジャー海淵は深さ-10920mで地球最深点。最高点はエベレスト山8848m。'},
+  {cat:'地図と図法', q:'北緯・南緯60°の緯線の長さは赤道と比べてどうか？', a:'赤道の約半分（2万km）', d:['赤道と同じ（4万km）','赤道の4分の1','赤道の3分の2'], e:'赤道のみが地球の円周（約4万km）と同じ。緯度が高くなるほど緯線は短くなる。'},
+
+  // ── 時差 ──
+  {cat:'時差', q:'世界の時刻の基準となる協定世界時の略称は何か？', a:'UTC', d:['GMT','JST','EST'], e:'現在は協定世界時（UTC）が基準。グリニッジ標準時（GMT）と同一時刻だが、定義が異なる。'},
+  {cat:'時差', q:'経度何度ごとに1時間の時差が生じるか？', a:'15度', d:['10度','20度','30度'], e:'地球は1日（24時間）で360°回転するため、360°÷24h＝15°で1時間の時差が生じる。'},
+  {cat:'時差', q:'日本の標準時子午線は東経何度か？', a:'135°E', d:['140°E','130°E','120°E'], e:'日本標準時（JST）の子午線は兵庫県明石市を通る東経135°。GMTより+9時間の時差。'},
+  {cat:'時差', q:'夏季に標準時を1時間進める制度を何というか？', a:'サマータイム（夏時間）', d:['標準時','グリニッジ時間','協定世界時'], e:'サマータイム（Daylight Saving Time：DST）は主にアメリカやヨーロッパで採用されている。'},
+  {cat:'時差', q:'中国の標準時はいくつあるか？', a:'1つ（北京標準時のみ）', d:['2つ','5つ','11つ'], e:'広大な国土にもかかわらず中国は北京標準時（UTC+8）の1つのみ。ロシアは11の標準時を持つ。'},
+  {cat:'時差', q:'日付変更線を西から東へ越えると日付はどうなるか？', a:'1日前（前日）の日付になる', d:['1日後（翌日）の日付になる','日付は変わらない','2日後になる'], e:'日付変更線を東へ越えると1日前（前日）、西へ越えると翌日の日付になる。'},
+
+  // ── 国際組織 ──
+  {cat:'国際組織', q:'国際連合の本部がある都市はどこか？', a:'ニューヨーク', d:['ジュネーブ','ウィーン','パリ'], e:'国連本部はアメリカのニューヨーク。現在の加盟国数は193か国。'},
+  {cat:'国際組織', q:'UNEPは何の略称か？', a:'国連環境計画', d:['国連難民高等弁務官事務所','国連世界食糧計画','国連教育科学文化機関'], e:'UNEP（国連環境計画）は1972年の国連人間環境会議で設立された。'},
+  {cat:'国際組織', q:'WFPとは何か？', a:'国連世界食糧計画', d:['世界保健機関','世界貿易機関','国連環境計画'], e:'WFP（World Food Programme）は発展途上国への食糧援助機関で2020年にノーベル平和賞を受賞。'},
+  {cat:'国際組織', q:'UNHCRの役割は何か？', a:'難民の国際的保護・救済', d:['世界遺産の管理','自由貿易の推進','環境保護の推進'], e:'UNHCR（国連難民高等弁務官事務所）。日本人の緒方貞子氏が高等弁務官を務めた。'},
+  {cat:'国際組織', q:'ユネスコ（UNESCO）の主な活動は何か？', a:'教育・科学・文化の振興（世界遺産も管轄）', d:['食糧援助','難民保護','自由貿易推進'], e:'UNESCO（国連教育科学文化機関）は世界文化遺産の管轄も担う。アブシンベル神殿移築が「世界遺産」創設のきっかけ。'},
+  {cat:'国際組織', q:'NATOを主導した国はどこか？', a:'アメリカ', d:['イギリス','フランス','ドイツ'], e:'NATO（北大西洋条約機構）はアメリカが中心の西側軍事同盟（1949年〜）。東側はソ連主導のワルシャワ条約機構。'},
+  {cat:'国際組織', q:'OPECとはどのような組織か？', a:'石油輸出国の利益を守る機構', d:['先進国の経済協力機構','自由貿易を推進する国際機関','環境保護のための条約機関'], e:'OPEC（石油輸出国機構）は石油輸出国13か国が加盟し、メジャー（国際石油資本）に対抗する組織。'},
+  {cat:'国際組織', q:'OECDとはどのような組織か？', a:'世界の先進国が加盟する経済協力開発機構', d:['石油輸出国の機構','自由貿易協定','東南アジア諸国連合'], e:'OECD（経済協力開発機構）は38か国が加盟する先進国の経済協力組織で、途上国援助も行う。'},
+  {cat:'国際組織', q:'「アフリカの年」といわれるのはいつか？', a:'1960年', d:['1945年','1955年','1991年'], e:'1960年はアフリカの年と呼ばれ、ナイジェリア・チャドなどアフリカの16か国が国連に加盟した。'},
+
+  // ── 交通・通信 ──
+  {cat:'交通・通信', q:'交通機関の発達によって短縮されるものを何というか？', a:'時間距離', d:['空間距離','費用距離','物理距離'], e:'交通機関の発達により時間距離が縮小する。一方、交通の便が地域衰退をもたらすことを「ストロー効果」という。'},
+  {cat:'交通・通信', q:'交通の便が良くなることで、周辺地域が衰退することを何というか？', a:'ストロー効果', d:['モータリゼーション','スプロール現象','ドーナツ化現象'], e:'新幹線や高速道路が整備されると大都市への集中が進み、周辺地域が衰退することがある。'},
+  {cat:'交通・通信', q:'自動車が社会に普及する現象を何というか？', a:'モータリゼーション', d:['グローバリゼーション','工業化','都市化'], e:'モータリゼーションは自由度が高い反面、交通事故・環境負荷が他の交通機関より大きい。'},
+  {cat:'交通・通信', q:'スエズ運河はどこからどこをつなぐか？', a:'地中海と紅海', d:['太平洋とカリブ海','北海と黒海','大西洋と太平洋'], e:'スエズ運河は地中海〜紅海を結ぶ水平式運河。パナマ運河（太平洋〜カリブ海）は閘門式。'},
+  {cat:'交通・通信', q:'パナマ運河の特徴はどれか？', a:'閘門式運河（太平洋〜カリブ海）', d:['水平式運河（地中海〜紅海）','閘門式運河（北海〜黒海）','水平式運河（太平洋〜大西洋）'], e:'パナマ運河は太平洋〜カリブ海を結ぶ閘門式運河。スエズ運河は水平式（閘門なし）。'},
+  {cat:'交通・通信', q:'LCCの日本語訳は何か？', a:'格安航空会社', d:['大手航空会社','低速航空会社','国際航空機関'], e:'LCC（Low Cost Carrier）は格安航空会社。特に東南アジアで普及しシェアが増大している。'},
+  {cat:'交通・通信', q:'航空機輸送に向いている貨物はどれか？', a:'小さくて高価なもの（ICや精密機械・生鮮食品）', d:['石油などのエネルギー資源','鉄鉱石や石炭','大型の自動車'], e:'航空機は輸送コストが高いため、IC（電子部品）・精密機械・生鮮食品など高価で軽いものに向く。'},
+  {cat:'交通・通信', q:'貨物輸送をトラックから船・鉄道に切り替えることを何というか？', a:'モーダルシフト', d:['ロジスティクス','モータリゼーション','コンテナ化'], e:'モーダルシフトはCO2削減・エネルギー効率改善・交通問題解消・物流円滑化などの効果がある。'},
+  {cat:'交通・通信', q:'デジタルデバイドとはどのような問題か？', a:'情報通信技術の利用格差', d:['デジタル機器の普及','インターネットの高速化','ICT産業の発展'], e:'デジタルデバイド（情報格差）はIoT社会の到来に伴い生じた問題。国・地域・年齢・収入などで格差が生まれる。'},
+  {cat:'交通・通信', q:'2022年の世界最大のコンテナ港湾はどこか？', a:'シャンハイ（上海）', d:['シンガポール','ニンポー','ロッテルダム'], e:'2022年のコンテナ取扱量1位はシャンハイ（47,280千TEU）、2位シンガポール（37,290千TEU）。'},
+
+  // ── 貿易・観光 ──
+  {cat:'貿易・観光', q:'WTO（世界貿易機関）はいつ発足したか？', a:'1995年', d:['1945年','1960年','1980年'], e:'WTO（World Trade Organization）は1995年にGATT（関税と貿易に関する一般協定）を引き継いで発足。'},
+  {cat:'貿易・観光', q:'1980年頃、日本とアメリカの間で特に問題となった貿易摩擦の主な品目は何か？', a:'自動車', d:['半導体','繊維','農産物'], e:'1980年頃、日本の自動車輸出がアメリカ市場を席巻し、日米間で深刻な貿易摩擦が生じた。'},
+  {cat:'貿易・観光', q:'観光客の急増によって自然破壊やゴミ問題が起きることを何というか？', a:'オーバーツーリズム', d:['マスツーリズム','エコツーリズム','グリーンツーリズム'], e:'オーバーツーリズムは宿泊施設不足・自然破壊・騒音など観光公害を引き起こす問題。'},
+  {cat:'貿易・観光', q:'農山漁村に滞在して地域と交流する観光の形態を何というか？', a:'グリーンツーリズム', d:['エコツーリズム','マスツーリズム','オーバーツーリズム'], e:'グリーンツーリズムは農山漁村への滞在・体験。エコツーリズムは環境保全を考えながら自然・文化に親しむ形態。'},
+  {cat:'貿易・観光', q:'日本の2021年の最大輸出品目は何か？', a:'機械類', d:['自動車','半導体','繊維品'], e:'日本の2021年輸出品目1位は機械類（35.9%）、2位は自動車（17.9%）。1930年代は繊維品が57%を占めていた。'},
+];
+
+let questions=[],currentIndex=0,score=0,wrongCount=0,currentCat='all',shuffleMode=false,answered=false;
+const shuf = a => [...a].sort(()=>Math.random()-.5);
+
+function getCatQ(cat){
+  let qs = cat==='all'?[...ALL_QUESTIONS]:ALL_QUESTIONS.filter(q=>q.cat===cat);
+  return shuffleMode ? shuf(qs) : qs;
+}
+function buildChoices(q){ return shuf([q.a,...shuf(q.d).slice(0,3)]); }
+
+function loadQ(){
+  if(currentIndex>=questions.length){ showResult(); return; }
+  answered=false;
+  const q=questions[currentIndex];
+  const choices=buildChoices(q);
+  const tag=document.getElementById('qTag');
+  tag.textContent=q.cat; tag.className='q-tag '+(CAT_CLASS[q.cat]||'t1');
+  document.getElementById('qNum').textContent=(currentIndex+1)+' / '+questions.length;
+  document.getElementById('curNum').textContent=currentIndex+1;
+  document.getElementById('qText').textContent=q.q;
+  const wrap=document.getElementById('optionsWrap');
+  wrap.innerHTML='';
+  choices.forEach((c,i)=>{
+    const btn=document.createElement('button');
+    btn.className='option-btn';
+    btn.innerHTML=`<span class="option-label">${LABELS[i]}</span><span class="option-text">${c}</span>`;
+    btn.addEventListener('click',()=>pick(c,q.a,q.e));
+    wrap.appendChild(btn);
+  });
+  document.getElementById('explanation').classList.remove('visible');
+  document.getElementById('nextBtn').style.display='none';
+  document.getElementById('progFill').style.width=(currentIndex/questions.length*100)+'%';
+  const card=document.getElementById('questionCard');
+  card.style.animation='none'; void card.offsetWidth; card.style.animation='fadeSlide .35s ease';
+}
+
+function pick(chosen,correct,exp){
+  if(answered)return; answered=true;
+  document.querySelectorAll('.option-btn').forEach(btn=>{
+    const t=btn.querySelector('.option-text').textContent;
+    btn.classList.add('disabled');
+    if(t===correct) btn.classList.add('correct');
+    else if(t===chosen) btn.classList.add('wrong');
+    else btn.classList.add('dimmed');
+  });
+  if(chosen===correct) score++; else wrongCount++;
+  document.getElementById('scoreNum').textContent=score;
+  document.getElementById('expText').textContent=exp;
+  document.getElementById('explanation').classList.add('visible');
+  document.getElementById('nextBtn').style.display='block';
+}
+
+function nextQuestion(){ currentIndex++; loadQ(); }
+
+function showResult(){
+  document.getElementById('questionCard').style.display='none';
+  document.getElementById('resultCard').classList.add('visible');
+  const total=questions.length, pct=Math.round(score/total*100);
+  document.getElementById('resultScore').innerHTML=score+'<span> / '+total+'</span>';
+  document.getElementById('rCorrect').textContent=score;
+  document.getElementById('rWrong').textContent=wrongCount;
+  document.getElementById('rPct').textContent=pct+'%';
+  document.getElementById('progFill').style.width='100%';
+  let emoji,msg;
+  if(pct>=90){emoji='🏆';msg='素晴らしい！地理の知識がしっかり身についています。';}
+  else if(pct>=70){emoji='✨';msg='好成績！苦手な単元を中心にもう一度復習しよう。';}
+  else if(pct>=50){emoji='📚';msg='半分以上正解できました。教科書を見直してみよう。';}
+  else{emoji='💪';msg='繰り返し挑戦して実力をつけよう！';}
+  document.getElementById('resultEmoji').textContent=emoji;
+  document.getElementById('resultMsg').textContent=msg;
+}
+
+function restart(){
+  score=0;wrongCount=0;currentIndex=0;
+  document.getElementById('scoreNum').textContent=0;
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('questionCard').style.display='';
+  questions=getCatQ(currentCat); loadQ();
+}
+
+document.querySelectorAll('.cat-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active'); currentCat=btn.dataset.cat;
+    score=0;wrongCount=0;currentIndex=0;
+    document.getElementById('scoreNum').textContent=0;
+    document.getElementById('resultCard').classList.remove('visible');
+    document.getElementById('questionCard').style.display='';
+    questions=getCatQ(currentCat); loadQ();
+  });
+});
+
+document.getElementById('shuffleBtn').addEventListener('click',()=>{
+  shuffleMode=!shuffleMode;
+  document.getElementById('shuffleBtn').classList.toggle('on',shuffleMode);
+  score=0;wrongCount=0;currentIndex=0;
+  document.getElementById('scoreNum').textContent=0;
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('questionCard').style.display='';
+  questions=getCatQ(currentCat); loadQ();
+});
+
+questions=getCatQ('all'); loadQ();
+</script>
+</body>
+</html>
